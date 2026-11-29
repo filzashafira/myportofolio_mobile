@@ -15,6 +15,8 @@ class MyHomePage extends StatelessWidget {
   final List<ItemHomepage> items = [
     ItemHomepage("Lihat Proyek", Icons.folder, Colors.blue),
     ItemHomepage("Add Project", Icons.add_circle, Colors.green),
+    ItemHomepage("View Awards", Icons.emoji_events, Colors.deepPurple),
+    ItemHomepage("Add Award", Icons.add_circle, Colors.orange),
     ItemHomepage("Lihat Education", Icons.school, Colors.purple),
     ItemHomepage("Tambah Education", Icons.library_add, Colors.orange),
     ItemHomepage("Logout", Icons.logout, Colors.red),
@@ -92,8 +94,10 @@ class MyHomePage extends StatelessWidget {
                       // Mengatur tinggi GridView agar mengikuti ukuran isinya.
                       shrinkWrap: true,
 
-                      // Mengambil empat menu pertama untuk ditampilkan dalam grid.
-                      children: items.take(4).map((ItemHomepage item) {
+                      // Logout ditampilkan terpisah; menu lainnya berada di grid.
+                      children: items.take(items.length - 1).map((
+                        ItemHomepage item,
+                      ) {
                         return ItemCard(item);
                       }).toList(),
                     ),
@@ -101,7 +105,11 @@ class MyHomePage extends StatelessWidget {
                     const SizedBox(height: 10),
 
                     // Tombol Logout ditampilkan terpisah di bagian bawah.
-                    SizedBox(width: 150, height: 90, child: ItemCard(items[4])),
+                    SizedBox(
+                      width: 150,
+                      height: 90,
+                      child: ItemCard(items.last),
+                    ),
                   ],
                 ),
               ),

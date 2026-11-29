@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/screens/award_form_screen.dart';
+import 'package:myportofolio_mobile/screens/award_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -89,6 +91,30 @@ class LeftDrawer extends StatelessWidget {
                 builder: (_) => const ProjectListScreen(),
               ),
             ),
+          ),
+
+          ListTile(
+            leading: const Icon(Icons.emoji_events_outlined),
+            title: const Text('View Awards'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const AwardListScreen()),
+            ),
+          ),
+
+          ListTile(
+            leading: const Icon(Icons.add_circle_outline),
+            title: const Text('Add Award'),
+            onTap: () async {
+              Navigator.pop(context);
+              if (!await ensureLoggedIn(context) || !context.mounted) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const AwardFormScreen(),
+                ),
+              );
+            },
           ),
 
           // Menu ini membuka form Education dari drawer yang sama dengan Home

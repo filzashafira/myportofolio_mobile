@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/award_form_screen.dart';
+import 'package:myportofolio_mobile/screens/award_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form_screen.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -63,6 +65,22 @@ class ItemCard extends StatelessWidget {
               MaterialPageRoute<void>(
                 builder: (_) => const ProjectListScreen(),
               ),
+            );
+          }
+
+          if (item.name == 'View Awards') {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const AwardListScreen()),
+            );
+          }
+
+          if (item.name == 'Add Award') {
+            if (!await ensureLoggedIn(context)) return;
+            if (!context.mounted) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const AwardFormScreen()),
             );
           }
 
