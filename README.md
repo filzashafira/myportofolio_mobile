@@ -1,6 +1,8 @@
 # myportofolio_mobile
 
-A new Flutter project.
+[![CI](https://github.com/filzashafira/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/filzashafira/myportofolio_mobile/actions/workflows/main.yaml)
+
+MyPortfolio Mobile adalah aplikasi Flutter untuk melihat dan mengelola informasi portofolio. Pada Assignment 9, aplikasi ini terhubung dengan backend Django REST Framework untuk menampilkan dan menambahkan Award menggunakan autentikasi token.
 
 ## Getting Started
 
@@ -514,3 +516,108 @@ Dalam proses tersebut, saya tidak hanya meminta jawaban akhir, tetapi juga memin
 Menurut saya, penggunaan AI cukup membantu dalam memahami konsep yang sebelumnya belum terlalu saya kuasai. Namun, jawaban AI tetap perlu diperiksa kembali karena tidak semua saran yang diberikan pasti sesuai dengan kondisi proyek. Karena itu, saya mencocokkan penjelasannya dengan materi Tutorial 09 dan kode yang saya gunakan, serta memastikan kembali hasil implementasinya melalui aplikasi yang dijalankan.
 
 Saya juga memahami bahwa AI dapat memberikan penjelasan yang terlalu umum atau menyarankan implementasi yang berbeda dari struktur proyek yang sudah ada. Oleh karena itu, saya tidak langsung menerapkan semua saran yang diberikan, tetapi mempertimbangkan kesesuaiannya dengan instruksi tugas dan materi yang dipelajari.
+
+## Individual Assignment 9 — Integrasi Backend dan CI/CD
+
+### Gambaran pengerjaan
+
+Pada Assignment 9, saya melanjutkan aplikasi MyPortfolio Mobile dari tugas sebelumnya dengan menghubungkannya ke backend Django REST Framework. Bagian yang saya integrasikan adalah **Awards**. Saya memilih Awards karena backend yang digunakan menyediakan `AwardSerializer` dan endpoint `/api/v1/awards/`, sementara halaman Education pada aplikasi sebelumnya masih berupa form lokal dan belum memiliki serializer serta endpoint API yang dipakai oleh aplikasi ini.
+
+Kode backend Django yang menjadi pasangan aplikasi ini ada di repositori [filzashafira/myportofolio](https://github.com/filzashafira/myportofolio). Untuk pengujian lokal, Flutter menggunakan API di `http://127.0.0.1:8000` pada Chrome. Aplikasi memanggil endpoint `GET /api/v1/awards/`, `POST /api/v1/awards/`, `POST /api/v1/auth/token/`, dan `POST /api/v1/auth/logout/`. Saya menjalankan backend secara lokal; proyek ini tidak bergantung pada URL PWS.
+
+Alur Awards yang sekarang ada di aplikasi adalah:
+
+1. Pengguna membuka **View Awards** dari halaman utama atau menu kiri.
+2. Aplikasi meminta daftar Award melalui `GET /api/v1/awards/`. Daftar dapat dibuka tanpa login.
+3. Pengguna dapat menarik daftar ke bawah untuk memuat ulang. Jika permintaan gagal, aplikasi menampilkan pesan error dan tombol **Retry**. Jika daftar kosong, aplikasi menampilkan pesan bahwa belum ada Award.
+4. Pengguna mengetuk salah satu Award untuk membuka halaman detail. Halaman ini menampilkan ID, judul, tech stack, deskripsi, URL, URL gambar jika tersedia, jumlah star, dan informasi star yang dikirim backend.
+5. Untuk menambah Award, pengguna menekan **Add Award**. Kalau belum login, aplikasi lebih dulu membuka halaman Login.
+6. Setelah login berhasil, formulir menerima judul, deskripsi, tech stack, serta URL dan URL gambar yang bersifat opsional. Kolom wajib dan format URL opsional divalidasi sebelum dikirim.
+7. Aplikasi mengirim `POST /api/v1/awards/` dengan header `Authorization: Token <token>`. Jika berhasil, aplikasi menampilkan konfirmasi, kembali ke daftar, lalu memuat ulang daftar supaya Award yang baru dibuat terlihat.
+8. Jika backend menjawab HTTP 401, aplikasi menghapus sesi lokal, memberi tahu bahwa sesi sudah kedaluwarsa, lalu meminta pengguna login lagi.
+
+Token login disimpan di `AuthState` selama aplikasi berjalan. Pada implementasi sekarang, token tidak disimpan permanen di perangkat. Logout mengirim permintaan ke endpoint logout backend, lalu menghapus token lokal.
+
+### Menjalankan aplikasi dan membuat model
+
+Pastikan Flutter dan Django backend sudah dijalankan. Dari folder proyek Flutter, jalankan:
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
+
+Untuk Android Emulator, alamat backend lokal biasanya `http://10.0.2.2:8000`, dan itu juga merupakan nilai default di `lib/config.dart`. Untuk Flutter Web di komputer yang sama dengan Django, gunakan `http://127.0.0.1:8000` seperti perintah di atas. Browser hanya dapat terhubung jika Django sedang berjalan dan konfigurasi CORS backend mengizinkan origin aplikasi. Jika backend berjalan di komputer atau server lain, ganti nilai `API_BASE_URL` dengan alamat backend yang bisa dijangkau dari perangkat tersebut.
+
+Perintah `build_runner` menghasilkan `lib/models/award.g.dart` dari anotasi di `lib/models/award.dart`. File itu tidak ditulis manual. Sesudah generate, jalankan aplikasi seperti biasa. Untuk memeriksa proyek secara lokal, perintah yang digunakan adalah:
+
+```bash
+dart format .
+flutter analyze
+flutter test
+```
+
+### Model Award dan pemetaan JSON
+
+Model `Award` di `lib/models/award.dart` menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` agar nama field Dart yang memakai camelCase bisa dipetakan ke nama JSON Django yang memakai snake_case. Contohnya, `techStack` dipetakan menjadi `tech_stack`, sedangkan `awardImageUrl` menjadi `award_image_url`.
+
+Field `id` dibuat oleh backend setelah data disimpan. Karena itu, `@JsonKey(includeToJson: false)` mencegah aplikasi mengirim ID saat membuat Award baru. Field seperti `starCount`, `isStarred`, dan `starredByNames` juga merupakan informasi dari backend, bukan input form, sehingga tidak ikut dikirim saat POST. URL Award dan URL gambar memiliki default string kosong agar respons yang tidak menyediakan nilai opsional tetap bisa dibaca dengan aman.
+
+Pembuatan kode model dapat diulang dengan:
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Pola ini menjaga konversi JSON berada dekat dengan definisi model. Widget cukup bekerja dengan objek `Award`, bukan membentuk dan menafsirkan `Map<String, dynamic>` sendiri-sendiri.
+
+### CI dan build APK
+
+Workflow berada di `.github/workflows/main.yaml` dan dijalankan ketika ada push ke branch `main` atau pull request.
+
+Job `build` memakai reusable workflow `VeryGoodOpenSource/very_good_workflows` versi `v2`. Pada konfigurasi ini, langkah setup menjalankan `build_runner`, lalu workflow melakukan pemeriksaan format Dart, static analysis dengan `flutter analyze`, pengujian dengan `flutter test`, serta pemeriksaan coverage. `min_coverage: 0` dipakai karena proyek ini belum menetapkan target minimum coverage.
+
+Job `build_apk` baru berjalan setelah job `build` berhasil. Job ini mengambil kode, menyiapkan Flutter stable, mengambil dependency, membuat ulang file hasil `build_runner`, membangun APK release, lalu mengunggah `app-release.apk` sebagai artefak bernama **app-release-apk**. Artefak dapat diunduh dari halaman run GitHub Actions yang berhasil.
+
+File `*.g.dart` dicantumkan di `.gitignore` karena file tersebut merupakan hasil generate dari model dan dapat dibuat kembali dari sumber serta dependency proyek. File generated juga dikecualikan di `analysis_options.yaml` agar analyzer tidak melaporkan kode yang dibuat generator. CI tetap dapat menganalisis dan membangun aplikasi karena job menjalankan `build_runner` sebelum analisis/build yang memerlukan model tersebut. Dengan demikian, sumber yang perlu dipelihara adalah model beranotasi dan konfigurasi generatornya.
+
+### Jawaban pertanyaan reflektif
+
+#### 1. Mengapa memakai `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)`?
+
+Saya memakai `@JsonSerializable(fieldRename: FieldRename.snake)` supaya model Dart tetap mengikuti kebiasaan penamaan Dart, yaitu camelCase, sementara bentuk JSON mengikuti serializer Django yang menggunakan snake_case. Misalnya, properti `starCount` pada model dibaca dari JSON `star_count`. Generator membuat fungsi konversinya secara konsisten, sehingga widget tidak perlu melakukan rename field secara manual setiap kali menerima atau mengirim data.
+
+`@JsonKey(includeToJson: false)` saya pasang pada `id` karena ID Award dibuat oleh Django. Form Flutter tidak meminta pengguna mengisi ID. Saat membuat objek Award baru, `id` memang belum ada, dan server yang menentukan nilainya setelah POST. Anotasi ini juga mencegah ID lama atau ID buatan klien ikut terkirim secara tidak sengaja.
+
+Satu bug yang pendekatan ini cegah adalah nama key tidak cocok. Kalau kode mengirim `techStack`, sedangkan serializer backend mengharapkan `tech_stack`, backend bisa menganggap field wajib tidak dikirim atau mengabaikan nilainya. Konversi terpusat lewat model mengurangi risiko salah eja atau ketidakkonsistenan pemetaan tersebut. Mengeluarkan `id` dari JSON juga menghindari permintaan create membawa ID yang semestinya ditentukan server.
+
+#### 2. Mengapa Future dibuat di `initState()`, dan mengapa error HTTP menjadi `ApiException`?
+
+Pada halaman daftar Award, Future untuk `getAwards()` dibuat satu kali di `initState()` lalu diberikan ke `FutureBuilder`. Kalau pemanggilan API langsung ditulis di dalam `build()`, setiap kali Flutter membangun ulang tampilan, permintaan baru dapat dibuat lagi. Akibatnya, data bisa terus dimuat ulang, trafik bertambah, dan indikator loading dapat muncul berulang meskipun pengguna tidak meminta refresh. Dengan menyimpan Future, `FutureBuilder` mengamati permintaan yang sama sampai selesai. Saat pengguna menarik untuk refresh atau menekan Retry, barulah aplikasi membuat Future baru.
+
+`ApiClient` melempar `ApiException` untuk respons HTTP non-2xx supaya kegagalan tetap membawa status code dan body respons. Contohnya, layar form bisa membedakan HTTP 401 dari HTTP 400 atau 500. Pada status 401, aplikasi menghapus sesi dan meminta login kembali; untuk status lain, aplikasi menampilkan pesan gagal menyimpan. Kalau kegagalan hanya dikembalikan sebagai `null`, penyebabnya menjadi kabur dan setiap pemanggil harus menebak apakah data kosong berarti memang tidak ada data atau permintaannya gagal.
+
+#### 3. Apa bedanya `SessionAuthentication` dan `TokenAuthentication`, dan mengapa keduanya tetap ada?
+
+`SessionAuthentication` mengandalkan sesi Django yang biasanya dikenali lewat cookie browser. Pola ini cocok ketika pengguna masuk melalui halaman web Django yang dikelola browser. Untuk permintaan yang mengubah data, mekanisme sesi juga berkaitan dengan perlindungan CSRF.
+
+`TokenAuthentication` memakai token yang dikirim aplikasi pada header HTTP `Authorization`, dengan format `Token <key>`. Aplikasi Flutter ini menggunakan cara tersebut: login meminta token, `AuthState` menyimpannya selama aplikasi berjalan, dan permintaan POST Award mengirim token pada header. Flutter tidak bergantung pada sesi login browser atau cookie admin Django, jadi token lebih sesuai untuk komunikasi API dari aplikasi.
+
+Backend tetap mengaktifkan `SessionAuthentication` bersama `TokenAuthentication` agar akses berbasis sesi yang sudah dipakai di sisi web/admin tetap dapat berjalan, sementara endpoint API dapat menerima token dari aplikasi Flutter. Keduanya melayani jenis klien yang berbeda pada backend yang sama. Kredensial maupun token tidak ditulis di README atau dikirim sebagai bagian dari dokumentasi.
+
+#### 4. Apa tugas `build` dan `build_apk`, dan mengapa `*.g.dart` di-ignore?
+
+Job `build` adalah pemeriksaan kualitas kode. Workflow `very_good_workflows` menjalankan setup yang dikonfigurasi, termasuk `build_runner`, kemudian memeriksa format, menjalankan static analysis, mengeksekusi test, dan menghitung/memeriksa coverage. Pada proyek ini batas minimal coverage diset `0`, jadi pipeline tidak gagal hanya karena belum ada target coverage tertentu.
+
+Job `build_apk` adalah tahap pembuatan hasil rilis Android. Job ini menunggu `build` sukses, mengambil dependency dan menghasilkan ulang model, lalu menjalankan `flutter build apk --release`. APK yang dihasilkan diunggah sebagai artifact `app-release-apk` agar dapat diunduh dari run tersebut.
+
+Berkas `*.g.dart` di-ignore karena isinya adalah kode turunan dari model, bukan kode sumber yang perlu diedit langsung. Mengabaikannya mencegah hasil generator menjadi salinan yang harus dipelihara manual dan mengurangi risiko file generated tidak sinkron dengan model. CI tetap bisa menggunakannya karena workflow membuat ulang file tersebut dari anotasi sebelum langkah yang memerlukan kode model. `analysis_options.yaml` juga mengecualikan file generated dari laporan analyzer karena file itu dikelola generator.
+
+### AI Disclosure — Individual Assignment 9
+
+Dalam pengerjaan Assignment 9, saya menggunakan ChatGPT sebagai alat bantu belajar dan pemeriksaan. Saya meminta bantuan untuk memahami instruksi integrasi Flutter dan Django, mencocokkan alur Award dengan serializer dan endpoint backend, membaca error yang muncul saat aplikasi menghubungi backend, serta memahami fungsi model JSON, autentikasi token, daftar/detail/form Award, dan workflow GitHub Actions.
+
+Saya juga memakai bantuan AI untuk menyusun penjelasan di bagian refleksi README ini. Isi penjelasan saya cocokkan kembali dengan kode proyek yang berjalan, konfigurasi `.github/workflows/main.yaml`, dan hasil uji yang saya lakukan. Contoh uji yang saya amati adalah daftar Award dapat dimuat, pengguna yang belum login diminta login ketika memilih Add Award, Award baru berhasil disimpan dan muncul setelah daftar diperbarui, halaman detail menampilkan data Award, dan respons 401 mengakhiri sesi lalu meminta login kembali. GitHub Actions untuk commit integrasi Award juga berhasil menjalankan job build dan membuat artifact APK.
+
+AI membantu menjelaskan dan merapikan dokumentasi, tetapi keputusan akhir serta pengecekan hasil tetap saya lakukan dengan membandingkannya ke tutorial, kode, dan hasil aplikasi. Saya tidak mencantumkan username/password atau token autentikasi di README.
